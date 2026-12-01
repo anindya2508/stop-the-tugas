@@ -27,17 +27,8 @@ from pyscript import document, window
 
 # ============ 1. PENGATURAN (edit di sini) ============
 CONFIG = {
-    "USE_MOCK": True,                 # True = data contoh di localStorage (tanpa backend). Ubah ke False saat backend siap
     "API_BASE": "/api/v1",            # awalan endpoint backend
-    "MOCK_KEY": "stop-the-tugas-kalender-mock-v2",
     "CREATOR_KEY": "stop-the-tugas-creator",     # nama pembuat agenda disimpan di localStorage
-    # Daftar mata kuliah untuk pilihan course_id. Baru berisi contoh dari dokumen API;
-    # lengkapi sesuai tabel course di database (atau minta endpoint daftar mata kuliah ke backend).
-    "MATA_KULIAH": [
-        {"id": 2, "kode": "SVRI261102", "nama": "Pemrograman Komputer"},
-        {"id": 3, "kode": "SVRI261103", "nama": "Komunikasi Data"},
-        {"id": 5, "kode": "SVRI261105", "nama": "Basis Data"},
-    ],
 }
 
 # ============ 2. HELPER ============
@@ -145,117 +136,65 @@ def simpan_creator(nama):
         pass
 
 
-# ============ 3. API (mock / backend) ============
-def cari_course(id_):
-    for m in CONFIG["MATA_KULIAH"]:
-        if m["id"] == id_:
-            return m
-    return None
-
-
-def seed():
-    t = hari_ini()
-
-    def tgl(n):
-        return key_of(t + timedelta(days=n))
-
-    def rec(i, typ, title, course_id, creator="Seed", **kw):
-        c = cari_course(course_id) or {}
-        base = {"agenda_id": i, "agenda_typ": typ, "title": title, "description": None,
-                "start_dttm": None, "end_dttm": None, "deadline_dttm": None, "class_loc": None,
-                "created_at": datetime.now(WIB).isoformat(timespec="seconds"),
-                "course_id": course_id, "course_code": c.get("kode"), "course_name": c.get("nama"),
-                "creator": creator}
-        base.update(kw)
-        return base
-
-    return [
-        rec(1, "KULIAH", "Kuliah Pemrograman Komputer", 2, start_dttm=buat_iso(tgl(0), "07:15"),
-            end_dttm=buat_iso(tgl(0), "08:55"), class_loc="HU 209"),
-        rec(2, "KULIAH", "Kuliah Basis Data", 5, start_dttm=buat_iso(tgl(0), "09:15"),
-            end_dttm=buat_iso(tgl(0), "10:55"), class_loc="HU 208"),
-        rec(3, "KULIAH", "Kuliah Komunikasi Data", 3, start_dttm=buat_iso(tgl(1), "12:15"),
-            end_dttm=buat_iso(tgl(1), "13:55"), class_loc="CU 204"),
-        rec(4, "TUGAS", "Laporan praktikum", 5, creator="Ari", description="Kumpulkan melalui LMS",
-            deadline_dttm=buat_iso(tgl(3), "23:59")),
-        rec(5, "TUGAS", "Kuis Komunikasi Data", 3, deadline_dttm=buat_iso(tgl(1), "20:00")),
-    ]
-
-
-def mock_baca():
-    try:
-        mentah = window.localStorage.getItem(CONFIG["MOCK_KEY"])
-        if mentah:
-            data = json.loads(mentah)
-            if isinstance(data, list):
-                return data
-    except Exception:
-        pass
-    return seed()
-
-
-def mock_tulis(daftar):
-    try:
-        window.localStorage.setItem(CONFIG["MOCK_KEY"], json.dumps(daftar))
-    except Exception:
-        pass
+# ============ 3. API ============
+async def api_courses():
+    """GET /courses -> daftar mata kuliah."""
+    r = await pyfetch(f"{CONFIG['API_BASE']}/courses",
+                      headers={"Accept": "application/json"})
+    if not r.ok:
+        raise RuntimeError(f"courses request failed ({r.status})")
+    data = (await r.json()).get("data")
+    if not isinstance(data, list):
+        raise RuntimeError("courses response has an invalid data field")
+    return data
 
 
 async def api_bulan(y, mo):
     """GET /calendar/month -> daftar tanggal ('YYYY-MM-DD') yang punya agenda."""
-    if CONFIG["USE_MOCK"]:
-        awal = f"{y}-{mo:02d}-"
-        return sorted({d for d in (tanggal_item(i) for i in mock_baca()) if d and d.startswith(awal)})
     r = await pyfetch(f"{CONFIG['API_BASE']}/calendar/month?year={y}&month={mo}",
                       headers={"Accept": "application/json"})
     if not r.ok:
-        raise RuntimeError("month")
-    return (await r.json())["data"]
+        raise RuntimeError(f"month request failed ({r.status})")
+    data = (await r.json()).get("data")
+    if not isinstance(data, list):
+        raise RuntimeError("month response has an invalid data field")
+    return data
 
 
 async def api_hari(tanggal_key):
     """GET /calendar/day?date= -> daftar Agenda pada tanggal itu."""
-    if CONFIG["USE_MOCK"]:
-        return [i for i in mock_baca() if tanggal_item(i) == tanggal_key]
     r = await pyfetch(f"{CONFIG['API_BASE']}/calendar/day?date={tanggal_key}",
                       headers={"Accept": "application/json"})
     if not r.ok:
-        raise RuntimeError("day")
-    return (await r.json())["data"]
+        raise RuntimeError(f"day request failed ({r.status})")
+    data = (await r.json()).get("data")
+    if not isinstance(data, list):
+        raise RuntimeError("day response has an invalid data field")
+    return data
 
 
 async def api_buat(payload):
     """POST /agendas -> Agenda yang dibuat (response 201)."""
-    if CONFIG["USE_MOCK"]:
-        semua = mock_baca()
-        c = cari_course(payload.get("course_id")) or {}
-        item = {"agenda_id": max([i["agenda_id"] for i in semua] + [0]) + 1,
-                "agenda_typ": payload["agenda_typ"], "title": payload["title"],
-                "description": payload.get("description"), "start_dttm": payload.get("start_dttm"),
-                "end_dttm": payload.get("end_dttm"), "deadline_dttm": payload.get("deadline_dttm"),
-                "class_loc": payload.get("class_loc"),
-                "created_at": datetime.now(WIB).isoformat(timespec="seconds"),
-                "course_id": payload.get("course_id"), "course_code": c.get("kode"),
-                "course_name": c.get("nama"), "creator": payload["creator"]}
-        mock_tulis(semua + [item])
-        return item
     r = await pyfetch(f"{CONFIG['API_BASE']}/agendas", method="POST",
                       headers={"Content-Type": "application/json", "Accept": "application/json"},
                       body=json.dumps(payload))
     if r.status != 201:
-        raise RuntimeError("create")
-    return (await r.json())["data"]
+        raise RuntimeError(f"create request failed ({r.status})")
+    data = (await r.json()).get("data")
+    if not isinstance(data, dict):
+        raise RuntimeError("create response has an invalid data field")
+    return data
 
 
 async def api_hapus(agenda_id):
     """DELETE /agendas/{agenda_id} -> {"data": {"deleted": true}}."""
-    if CONFIG["USE_MOCK"]:
-        mock_tulis([i for i in mock_baca() if str(i["agenda_id"]) != str(agenda_id)])
-        return
     r = await pyfetch(f"{CONFIG['API_BASE']}/agendas/{agenda_id}", method="DELETE",
                       headers={"Accept": "application/json"})
-    if not r.ok or (await r.json())["data"].get("deleted") is not True:
-        raise RuntimeError("remove")
+    if not r.ok:
+        raise RuntimeError(f"remove request failed ({r.status})")
+    data = (await r.json()).get("data")
+    if not isinstance(data, dict) or data.get("deleted") is not True:
+        raise RuntimeError("remove response did not confirm deletion")
 
 
 # ============ 4. STATE ============
@@ -272,6 +211,8 @@ def form_kosong():
 S = {
     "y": T0.year, "mo": T0.month,             # bulan yang ditampilkan (1-12)
     "sel": key_of(T0),                        # tanggal terpilih
+    "courses": [],
+    "load_courses": True, "err_courses": False,
     "marks": set(),                           # tanggal bulan ini yang punya agenda (dari /calendar/month)
     "items": [],                              # agenda pada tanggal terpilih (dari /calendar/day)
     "load_month": True, "load_day": True, "err_month": False, "err_day": False,
@@ -345,10 +286,19 @@ def field(label, key, attrs=""):
 
 def field_course():
     pilihan = '<option value="">(Tanpa mata kuliah)</option>'
-    for m in CONFIG["MATA_KULIAH"]:
-        pilih = " selected" if str(m["id"]) == S["f"]["course_id"] else ""
-        pilihan += f'<option value="{m["id"]}"{pilih}>{esc(m["kode"])} \u2013 {esc(m["nama"])}</option>'
-    return f'<label class="f">Mata kuliah (opsional)<select class="in" data-field="course_id">{pilihan}</select></label>'
+    for course in S["courses"]:
+        course_id = course["course_id"]
+        pilih = " selected" if str(course_id) == S["f"]["course_id"] else ""
+        pilihan += (f'<option value="{course_id}"{pilih}>'
+                    f'{esc(course["course_code"])} \u2013 {esc(course["course_name"])}</option>')
+    notice = ""
+    if S["load_courses"]:
+        notice = '<span class="t">Memuat daftar mata kuliah\u2026</span>'
+    elif S["err_courses"]:
+        notice = ('<span class="er" role="alert">Daftar mata kuliah gagal dimuat. '
+                  '<button class="b sm" data-act="reload">Coba lagi</button></span>')
+    return (f'<label class="f">Mata kuliah (opsional)<select class="in" data-field="course_id">'
+            f'{pilihan}</select>{notice}</label>')
 
 
 def agenda_row(i):
@@ -481,6 +431,16 @@ async def muat_bulan():
     render()
 
 
+async def muat_courses():
+    S["load_courses"], S["err_courses"] = True, False
+    try:
+        S["courses"] = await api_courses()
+    except Exception:
+        S["courses"], S["err_courses"] = [], True
+    S["load_courses"] = False
+    render()
+
+
 async def muat_hari():
     """Ambil daftar agenda untuk tanggal terpilih."""
     S["req_h"] += 1
@@ -501,7 +461,7 @@ async def muat_hari():
 
 
 async def muat_semua(fokus=None):
-    await asyncio.gather(muat_bulan(), muat_hari())
+    await asyncio.gather(muat_courses(), muat_bulan(), muat_hari())
     S["focus"] = fokus
     render()
 
