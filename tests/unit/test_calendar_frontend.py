@@ -1,4 +1,5 @@
 import asyncio
+import ast
 import importlib.util
 import json
 import sys
@@ -95,6 +96,28 @@ def test_course_options_use_api_fields_and_remain_optional(calendar_frontend):
     assert 'value="5"' in markup
     assert "SVRI261105" in markup
     assert "Basis Data" in markup
+
+
+def test_calendar_script_parses_with_python_311_grammar(calendar_frontend):
+    source = Path(calendar_frontend.__file__).read_text(encoding="utf-8")
+
+    ast.parse(source, feature_version=(3, 11))
+
+
+def test_agenda_row_renders_details_with_middle_dot(calendar_frontend):
+    markup = calendar_frontend.agenda_row(
+        {
+            "agenda_id": 11,
+            "agenda_typ": "TUGAS",
+            "title": "Laporan",
+            "deadline_dttm": "2026-12-15T23:59:00+07:00",
+            "course_code": "SVRI261105",
+            "course_name": "Basis Data",
+            "creator": "Ari",
+        }
+    )
+
+    assert "SVRI261105 \u2013 Basis Data \u00b7 oleh Ari" in markup
 
 
 @pytest.mark.parametrize(

@@ -313,9 +313,10 @@ def agenda_row(i):
         bagian.append(esc(i["description"]))
     if i.get("creator"):
         bagian.append("oleh " + esc(i["creator"]))
+    detail = " \u00b7 ".join(bagian)
     return (f'<div class="rw"><span class="badge {"warn" if is_t else "kul"}">{"Tugas" if is_t else "Kuliah"}</span>'
             f'<div class="tm"><b>{teks_jam(i)}</b><span class="t">WIB</span></div>'
-            f'<div class="grow"><b>{esc(i["title"])}</b><div class="t">{" \u00b7 ".join(bagian)}</div></div>'
+            f'<div class="grow"><b>{esc(i["title"])}</b><div class="t">{detail}</div></div>'
             f'<button class="b" data-act="askItem" data-id="{esc(i["agenda_id"])}" '
             f'aria-label="Hapus {esc(i["title"])}">Hapus</button></div>')
 
