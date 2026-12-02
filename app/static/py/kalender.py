@@ -632,10 +632,4 @@ document.addEventListener("click", create_proxy(on_click))
 document.addEventListener("input", create_proxy(on_input))
 document.addEventListener("keydown", create_proxy(on_keydown))
 
-try:  # hanya jalan di HTTPS / localhost
-    if hasattr(window.navigator, "serviceWorker"):
-        window.navigator.serviceWorker.register("sw.js").catch(create_proxy(lambda err: None))
-except Exception:
-    pass
-
 asyncio.ensure_future(muat_semua())
