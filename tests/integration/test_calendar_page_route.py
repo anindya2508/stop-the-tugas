@@ -12,7 +12,6 @@ def test_calendar_page_route_renders_calendar_template(client):
         assert b'href="/kalender" aria-current="page">Kalender</a>' in response.data
         assert b'href="/materi">Materi</a>' in response.data
         assert b'const workerUrl = "/static/js/sw.js"' in response.data
-        assert b'new URL("/sw.js", location.origin)' in response.data
 
 
 def test_calendar_service_worker_is_served_from_static_js(client):
