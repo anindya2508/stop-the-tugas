@@ -3,6 +3,8 @@
 from datetime import datetime
 from unittest.mock import MagicMock
 
+import pytest
+
 from app.services import reminder_service
 from app.services.calendar_service import Agenda
 from app.services.time_service import WIB
@@ -179,3 +181,24 @@ def test_cron_with_valid_secret_dispatches(client, app, monkeypatch):
     assert response.status_code == 200
     assert response.get_json() == {"sent": 2}
     dispatch.assert_called_once_with(operations)
+
+
+@pytest.mark.parametrize("field, limit", [("title", 200), ("class_loc", 100)])
+def test_calendar_route_field_length(client, app, field, limit):
+    repository, _ = _configure_repositories(app)
+    payload = {
+        "title": "Lecture",
+        "type": "KULIAH",
+        "start_at": "2030-05-21T10:00:00",
+        "class_loc": "Room 1",
+        field: "x" * (limit + 1),
+    }
+    response = client.post("/api/calendar/agendas", json=payload)
+    assert response.status_code == 400
+    assert response.get_json()["error"] == f"{field} maksimal {limit} karakter."
+    assert len(repository.agendas) == 1
+
+    payload[field] = "x" * limit
+    response = client.post("/api/calendar/agendas", json=payload)
+    assert response.status_code == 201
+    assert response.get_json()[field] == payload[field]

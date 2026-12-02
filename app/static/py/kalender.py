@@ -306,6 +306,8 @@ def bangun_payload(ftype, f, tanggal_key):
 
     if not f["title"].strip():
         e["title"] = "Wajib diisi."
+    elif len(f["title"].strip()) > 200:
+        e["title"] = "Judul maksimal 200 karakter."
     if not f["time"].strip():
         e["time"] = "Jam wajib diisi."
     elif not mulai:
@@ -313,6 +315,8 @@ def bangun_payload(ftype, f, tanggal_key):
     if kul:
         if not f["class_loc"].strip():
             e["class_loc"] = "Ruangan wajib diisi."
+        elif len(f["class_loc"].strip()) > 100:
+            e["class_loc"] = "Ruangan maksimal 100 karakter."
         if f["ends"].strip():
             if not selesai:
                 e["ends"] = "Format jam salah. Contoh: 10.30."
