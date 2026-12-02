@@ -8,7 +8,7 @@ button,input{font:inherit;color:inherit}
 
 /* Header + navigasi (dipakai bersama tab lain) */
 .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 40px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:17px;color:var(--navy);letter-spacing:-.01em;text-decoration:none}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:17px;color:var(--navy);letter-spacing:-.01em}
 .nav{display:flex;gap:6px}
 .nv{display:inline-block;border:0;background:transparent;padding:9px 18px;border-radius:999px;font-size:14px;font-weight:600;cursor:pointer;color:#3B4A73;text-decoration:none}
 .nv:hover{background:var(--soft)}
